@@ -283,18 +283,20 @@ function defaults(){
   const hm={};SK.forEach(s=>hm[s]=est(HOME0,ST[s].ll));
   const now=new Date(),nm=Math.ceil((now.getHours()*60+now.getMinutes())/5)*5;
   const sunday=now.getDay()===0&&nm<13*60+45;
-  return {items:mealItems('fajitas',1),
-    sample:false,fajV:2,prefs,base:{farm:6,aldi:6,frys:8,walmart:10,costco:15},per:{farm:1.5,aldi:1.5,frys:2,walmart:2.5,costco:2.5},crowd:10,trade:8,
+  return {items:mealItems('lasagna',1),
+    sample:false,fajV:2,fresh:1,prefs,base:{farm:6,aldi:6,frys:8,walmart:10,costco:15},per:{farm:1.5,aldi:1.5,frys:2,walmart:2.5,costco:2.5},crowd:10,trade:8,
     exec:false,cooler:false,homeMin:hm,otherMin:{...hm},otherName:'Church / lunch spot',homeAddr:HOME_ADDR,homeV:2,drop:true,unload:5,dropMax:10,t2on:false,t2:null,names:['Beto','Partner'],
     routines:[{n:'Saturday after swim',d:6,s:'10:05',e:'12:30',f:'evo'},{n:'Sunday after church',d:0,s:'13:45',e:'16:00',f:'home'},{n:'Right now',now:1,f:'home'}],
     trip:sunday?{d:0,s:'13:45',e:'16:00',f:'home',m:0}:{d:now.getDay(),s:toS(Math.min(nm,22*60)),e:toS(Math.min(nm+150,23*60)),f:'home',m:0},
     over:{},nextId:100};
 }
 let S;try{S=JSON.parse(localStorage.getItem('grocery-planner-v1'))}catch(e){S=null}
+const needFresh=!!(S&&S.items&&(S.fresh||0)<1);
 const D=defaults();if(!S||!S.items)S=D;else{const fv=S.fajV||0;for(const k in D)if(S[k]===undefined)S[k]=D[k];if(fv<2){const OLD=new Set(['Chicken thighs','Ground beef','Eggs','Shredded cheese','Frozen broccoli','Bananas','Avocados','Strawberries','Onions','Paper towels','Toothpaste']);
   if(S.sample||S.items.every(i=>OLD.has(i.n)))S.items=[];
   if(!S.items.some(i=>i.meal==='fajitas')){const names=new Set(S.items.map(i=>i.n.toLowerCase()));S.items.push(...mealItems('fajitas',(S.nextId||100)).filter(i=>!names.has(i.n.toLowerCase())))}
   S.nextId=(S.nextId||100)+50;S.sample=false;S.fajV=2}if(S.homeV!==2){S.homeMin={...D.homeMin};S.otherMin={...D.otherMin};if(!S.homeAddr)S.homeAddr=HOME_ADDR;S.homeV=2}CATS.forEach(([k])=>{if(!S.prefs[k])S.prefs[k]=D.prefs[k]})}
+if(needFresh){S.items=mealItems('lasagna',S.nextId);S.nextId+=50;S.got={};S.miss={};S.shop=null;S.paused=null;S.over={};S.sample=false;S.fresh=1;try{localStorage.setItem('grocery-planner-v1',JSON.stringify(S))}catch(e){}}
 let force=null;
 const save=()=>{try{localStorage.setItem('grocery-planner-v1',JSON.stringify(S))}catch(e){}};
 
