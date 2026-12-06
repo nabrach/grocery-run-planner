@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grocery Run Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday family tool, calm and quick to read on a phone in a parking lot
+   IDEA a store-run ticket: the plan reads like a receipt strip with big hanging times
+   PICTURE the live route itself, start to home, with editable minutes at each stop
+   COLOUR white ground, produce green header field, tomato accent for "start here", lettuce panels
+   TYPE Archivo 800 display + Figtree text
+   LAYOUT laptop: list and trip inputs left, plan ticket right (sticky); phone: header, plan, list, settings */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11150f);--ink:light-dark(#151a12,#eef3ea);--mute:light-dark(#5b6656,#a9b5a3);--green:light-dark(#1d6b34,#1b5a2d);--on:#ffffff;--leaf:light-dark(#e8f3e2,#1b2518);--line:light-dark(#d5e2cf,#2c3a28);--tom:light-dark(#d63d22,#ff6a4d);--card:light-dark(#ffffff,#161c13);--warn:light-dark(#9a5b00,#ffbf5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Figtree,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,44px);font-weight:800;text-wrap:balance}
+h2{font-size:22px;font-weight:800;margin-bottom:12px}
+h3{font-size:17px;font-weight:600}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--green);color:var(--on)}
+header p{margin:6px 0 18px;opacity:.9;max-width:60ch}
+.trip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.trip label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+input,select{min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+header input,header select{border-color:transparent}
+button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:hover{border-color:var(--green)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
+.routines{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.routines button{background:color-mix(in srgb,var(--on) 14%,transparent);color:var(--on);border-color:color-mix(in srgb,var(--on) 35%,transparent)}
+.routines button.on{background:var(--on);color:#1d6b34}
+.seg{display:flex;border-radius:10px;overflow:hidden;border:1px solid color-mix(in srgb,var(--on) 35%,transparent)}
+.seg button{flex:1;border:0;border-radius:0;background:transparent;color:var(--on)}
+.seg button.on{background:var(--on);color:#1d6b34}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(16px,3vw,40px);align-items:start}
+#planCol{position:sticky;top:12px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#planCol{position:static;order:-1}}
+.panel{background:var(--leaf);border-radius:16px;padding:16px}
+.ticket{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 18px 10px;box-shadow:0 1px 0 var(--line)}
+.start{font-size:15px;color:var(--mute);font-weight:600}
+.start b{display:block;font-family:Archivo,sans-serif;font-size:clamp(26px,4vw,36px);line-height:1.05;color:var(--tom);letter-spacing:-.02em;margin-top:2px}
+.sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 14px;font-size:15px}
+.sum span{white-space:nowrap}.sum b{font-size:18px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px dashed var(--line)}
+.tl .t{font-family:Archivo,sans-serif;font-weight:800;font-size:18px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.tl .drive{padding:2px 0;border:0;color:var(--mute);font-size:14px}
+.tl .drive .t{font-size:14px;font-weight:600;color:var(--mute)}
+.tl h3 small{font-family:Figtree,sans-serif;font-weight:500;font-size:14px;color:var(--mute)}
+.items{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.est{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:14px}
+.est input{width:4.6em;min-height:40px;text-align:right;padding:6px 8px}
+.est button{min-height:40px;min-width:44px;padding:4px 10px}
+.mine{background:var(--tom);color:#fff;border-radius:6px;padding:1px 7px;font-weight:700;font-size:13px}
+.linkb{background:none;border:0;padding:4px;min-height:auto;color:var(--green);text-decoration:underline;font-weight:600}
+:root[data-theme=dark] .linkb{color:#8fd19e}
+.warn{color:var(--warn);font-weight:600}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.why{margin:14px 0 4px;padding:12px 14px;border-radius:12px;background:var(--leaf);font-size:15px}
+.why ol{margin:6px 0 0;padding-left:20px}.why li{margin:3px 0}
+.alts{font-size:14px;margin:10px 0}.alts div{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+.acts a,.acts button{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;font-weight:700;text-decoration:none}
+.acts a{background:var(--green);color:#fff}
+.add4{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.7fr) minmax(0,1fr) auto;gap:8px}
+@media(max-width:620px){.add4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add4 #iName{grid-column:1/-1}.add4 button{grid-column:1/-1}}
+.meals{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 2px}
+.meals button.meal{background:var(--green);color:#fff;border-color:var(--green)}
+.pantry{font-size:14px;margin:6px 0 0}.pantry button{min-height:34px;padding:2px 9px;font-size:14px;font-weight:500;border-radius:999px;margin:2px}
+.list li .pin{width:auto;min-height:36px;padding:4px 6px;font-size:14px;max-width:9.5em}
+.list li .r{display:flex;gap:6px;align-items:center;flex:none}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:6px;background:var(--leaf);color:var(--green);border:1px solid var(--line)}
+:root[data-theme=dark] .tag{color:#8fd19e}
+.add{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px}
+@media(max-width:520px){.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add button{grid-column:1/-1}}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.quick button{min-height:36px;padding:4px 10px;font-size:14px;font-weight:500;border-radius:999px}
+.list{list-style:none;padding:0;margin:12px 0 0}
+.list li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.list li span small{color:var(--mute);margin-left:6px;font-size:14px}
+.list li button{min-height:36px;min-width:44px;padding:2px 8px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+details{border-top:1px solid var(--line);padding:4px 0}
+summary{cursor:pointer;font-family:Archivo,sans-serif;font-weight:800;font-size:19px;padding:12px 0;letter-spacing:-.01em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 6px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td input{width:5em;min-height:40px;text-align:right}
+.chip{min-height:36px;padding:3px 9px;font-size:14px;border-radius:999px;margin:2px;white-space:nowrap}
+.chip.r0{background:var(--green);color:#fff;border-color:var(--green)}
+.chip.r1{background:var(--leaf);border-color:var(--green)}
+.chip.r2{opacity:.55;text-decoration:line-through}
+.tree{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:6px}
+.node{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card)}
+.node h3{margin-bottom:6px}.node ul{margin:0;padding-left:18px;font-size:15px}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.row2 label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600;min-height:44px}
+.chk input{width:22px;height:22px;min-height:0}
+footer{font-size:14px;color:var(--mute)}
+body.shopping header .trip,body.shopping header .routines,body.shopping header p,body.shopping header .chk,body.shopping #tTrips,body.shopping #listCol,body.shopping #planCol>details{display:none!important}
+body.shopping header{padding-block:14px}body.shopping header h1{font-size:24px}
+body.shopping main{grid-template-columns:minmax(0,760px);justify-content:center}
+body.shopping #planCol{position:static}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.tabs button{flex:none;border-radius:999px;font-size:15px;min-height:40px}
+.tabs button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.tabs button.done{text-decoration:line-through;opacity:.7}
+.meter{height:10px;border-radius:99px;background:var(--leaf);overflow:hidden;margin:10px 0 4px}.meter i{display:block;height:100%;background:var(--green);transition:width .2s}
+.shop{list-style:none;margin:10px 0 0;padding:0}
+.shop li{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line)}
+.shop .tick{flex:1;display:flex;align-items:center;gap:14px;text-align:left;border:0;background:none;border-radius:0;min-height:58px;padding:8px 2px;font-size:18px;font-weight:600}
+.shop .box{flex:none;width:30px;height:30px;border-radius:8px;border:2px solid var(--green);display:grid;place-items:center;color:#fff;font-size:20px;line-height:1}
+.shop li.got .box{background:var(--green)}.shop li.got .nm{text-decoration:line-through;color:var(--mute);font-weight:500}
+.shop .nm small{display:block;font-size:14px;font-weight:500;color:var(--mute)}
+.shop .miss{min-height:40px;font-size:14px;padding:4px 10px;flex:none}
+.shop li.gone .nm{color:var(--warn)}
+.grp{font-size:14px;font-weight:700;color:var(--mute);margin:16px 0 0}
+.big{width:100%;min-height:54px;font-size:18px;background:var(--green);color:#fff;border-color:var(--green);margin-top:16px}
+@media(prefers-reduced-motion:no-preference){.ticket{animation:pop .25s ease-out}@keyframes pop{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Grocery run planner</h1>
+  <p>Pick the window you have, where you're starting, and what's on the list. It works out which stores to hit, in what order, and when you'll be home.</p>
+  <div class="routines" id="routines"></div>
+  <div class="trip">
+    <label for="tDay">Day<select id="tDay"></select></label>
+    <label for="tStart">Leave at<input id="tStart" type="time" step="300"></label>
+    <label for="tEnd">Home by<input id="tEnd" type="time" step="300"></label>
+    <label for="tFrom">Starting from<select id="tFrom"></select></label>
+    <div><div style="font-size:14px;font-weight:600;margin-bottom:4px">Who's going</div><div class="seg" id="tMode"><button data-m="0">Together</button><button data-m="1">Two cars</button></div></div>
+  </div>
+  <label class="chk" for="tDrop" style="margin-top:10px"><input id="tDrop" type="checkbox">Swing by home to unload between stores when it's on the way</label>
+  <div class="seg" id="tTrips" style="max-width:460px;margin-top:8px"><button data-n="1">One trip</button><button data-n="2">Split over two trips</button></div>
+  <div class="trip" id="trip2Row" style="margin-top:10px">
+    <label for="t2Day">Second trip<select id="t2Day"></select></label>
+    <label for="t2Start">Leave at<input id="t2Start" type="time" step="300"></label>
+    <label for="t2End">Home by<input id="t2End" type="time" step="300"></label>
+    <label for="t2From">Starting from<select id="t2From"></select></label>
+  </div>
+</div></header>
+
+<div class="band"><main class="wrap">
+  <section id="listCol">
+    <div class="panel">
+      <h2>The list</h2>
+      <form class="add4" id="addForm">
+        <input id="iName" placeholder="Add an item" aria-label="Item name" autocomplete="off">
+        <input id="iQty" placeholder="Qty" aria-label="Quantity" autocomplete="off">
+        <select id="iCat" aria-label="Category"></select>
+        <button type="submit">Add</button>
+      </form>
+      <div class="meals" id="meals"></div>
+      <div class="quick" id="quick"></div>
+      <ul class="list" id="list"></ul>
+      <p class="note" id="sampleNote"></p>
+    </div>
+
+    <details>
+      <summary>Your time estimates at each store</summary>
+      <p class="note">Time in the store = a fixed amount (parking, checkout, walking in) plus minutes per item on the list. Set these to what feels right for you. You can also override any stop for just this trip right on the plan.</p>
+      <div class="scroll"><table><thead><tr><th>Store</th><th>Fixed min</th><th>Min per item</th><th>Example: 5 items</th></tr></thead><tbody id="timeRows"></tbody></table></div>
+      <div class="row2" style="margin-top:10px">
+        <label for="sCrowd">Extra minutes at Costco on weekends<input id="sCrowd" type="number" min="0" max="60"></label>
+        <label for="sTrade">Minutes you'd spend to get an item at its usual store<input id="sTrade" type="number" min="0" max="60"></label>
+      </div>
+      <p><button class="linkb" id="resetOver">Clear all one-trip estimates</button></p>
+    </details>
+
+    <details>
+      <summary>Where things come from</summary>
+      <p class="note">Tap a store to cycle it: <b>usual</b> (dark), <b>OK</b> (light) or <b>no</b> (crossed out). The planner sticks to usual stores unless an OK store saves more time than the minutes you set above.</p>
+      <div class="scroll"><table><tbody id="prefRows"></tbody></table></div>
+    </details>
+
+    <details>
+      <summary>Drive times and places</summary>
+      <p class="note">Store-to-store drive times are worked out from the store locations. Times from home and from your other place are yours to set: the defaults are measured from Liberty Arts Academy (3015 S Power Rd), standing in for home.</p>
+      <div class="row2">
+        <label for="sOther">Name of your other starting place<input id="sOther"></label>
+        <label for="sHomeAddr">Home address (only used for the Maps link)<input id="sHomeAddr" placeholder="Optional"></label>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Store</th><th>From home</th><th id="otherHead">From other</th></tr></thead><tbody id="driveRows"></tbody></table></div>
+      <div class="row2" style="margin-top:10px">
+        <label class="chk" for="sExec"><input id="sExec" type="checkbox">Costco Executive member (earlier hours)</label>
+        <label for="sUnload">Minutes to unload at home<input id="sUnload" type="number" min="0" max="30"></label>
+        <label for="sDropMax">Add the home stop if it adds no more than (min)<input id="sDropMax" type="number" min="0" max="45"></label>
+        <label class="chk" for="sCooler"><input id="sCooler" type="checkbox">We have a cooler in the car</label>
+        <label for="sN1">Person 1<input id="sN1"></label>
+        <label for="sN2">Person 2<input id="sN2"></label>
+      </div>
+    </details>
+
+    <details>
+      <summary>Routines</summary>
+      <p class="note">The buttons up top. Set the trip the way you like it, then save it as a routine.</p>
+      <div class="add"><input id="rName" placeholder="Routine name, e.g. Tuesday after work" aria-label="Routine name"><span></span><button id="rSave" type="button">Save current trip</button></div>
+      <ul class="list" id="rList"></ul>
+    </details>
+
+    <details>
+      <summary>Store hours used</summary>
+      <div class="scroll"><table><thead><tr><th>Store</th><th>Address</th><th>Hours</th></tr></thead><tbody id="hourRows"></tbody></table></div>
+      <p class="note">Checked November 2026. Holidays are not built in, so check on Thanksgiving, Christmas and Easter.</p>
+    </details>
+  </section>
+
+  <section id="planCol">
+    <div class="ticket" id="plan"></div>
+    <details>
+      <summary>Rules of thumb</summary>
+      <div class="tree">
+        <div class="node"><h3>Saturday, right after swim</h3><ul><li>You're already at Power &amp; Elliot: the farmers market, Aldi and Fry's are a few minutes from Evo.</li><li>Do those first. Costco opens 9:30 Saturdays and is about 10 minutes north.</li><li>Finish at Costco so the meat and frozen food go straight home.</li></ul></div>
+        <div class="node"><h3>Sunday after church, 1:45</h3><ul><li>Need produce? The farmers market closes at 4 on Sundays, so go there first.</li><li>Costco closes at 6 Sunday; go last, and expect it to be busy.</li></ul></div>
+        <div class="node"><h3>Toiletries</h3><ul><li>Going to Costco anyway? Get them there.</li><li>Not going to Costco? Walmart on Power &amp; Ray is open 6 am to 11 pm.</li></ul></div>
+        <div class="node"><h3>Weekday evening</h3><ul><li>After 5 the farmers market is closed: produce from Aldi (until 8) or Fry's (until 11).</li><li>Costco is open until 8:30 weekdays.</li></ul></div>
+      </div>
+    </details>
+  </section>
+</main></div>
+<footer class="band"><div class="wrap">Drive times are estimates. Your list and settings are saved in this browser only, so use <b>Copy plan</b> to send a run to the other person.</div></footer>
+
+<script>
+{
+const ST={
+  farm:{n:'Power Rd Farmers Market',sh:'Farmers market',a:'4011 S Power Rd, Mesa, AZ 85212',ll:[33.3428,-111.6857]},
+  aldi:{n:'Aldi',sh:'Aldi',a:'6853 E Elliot Rd, Mesa, AZ 85212',ll:[33.3487,-111.6852]},
+  frys:{n:"Fry's Marketplace",sh:"Fry's",a:'3490 S Power Rd, Gilbert, AZ 85234',ll:[33.3528,-111.6893]},
+  walmart:{n:'Walmart Supercenter',sh:'Walmart',a:'5290 S Power Rd, Gilbert, AZ 85295',ll:[33.3190,-111.6893]},
+  costco:{n:'Costco',sh:'Costco',a:'1444 S Sossaman Rd, Mesa, AZ 85209',ll:[33.3885,-111.6705]}
+};
+const SK=Object.keys(ST);
+const EVO=[33.3478,-111.6858],HOME0=[33.3602,-111.6858],HOME_ADDR='3015 S Power Rd, Mesa, AZ 85212';
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const CATS=[
+ ['protein','Meat & protein',1,['costco'],['frys','walmart','aldi']],
+ ['eggs','Eggs',1,['costco'],['aldi','frys','walmart']],
+ ['cheese','Cheese',1,['costco'],['aldi','frys','walmart']],
+ ['frozen','Frozen vegetables',1,['costco'],['aldi','frys','walmart']],
+ ['produce','Produce',0,['farm'],['aldi','frys','walmart','costco']],
+ ['toilet','Toiletries',0,['walmart','costco'],['frys']],
+ ['house','Cleaning & paper',0,['costco'],['walmart','frys']],
+ ['pantry','Pantry & canned',0,['aldi'],['frys','walmart','costco']],
+ ['dairy','Milk & yogurt',1,['aldi'],['frys','costco','walmart']],
+ ['bread','Bread & bakery',0,['aldi'],['frys','costco','walmart']],
+ ['snacks','Snacks',0,['aldi'],['costco','frys','walmart']],
+ ['other',"Specific brand / other",0,['frys'],['walmart']]
+];
+const CAT=Object.fromEntries(CATS.map(c=>[c[0],c]));
+const MEALS={fajitas:{n:'Sheet-pan chicken fajitas',tag:'fajitas',sub:'a week of dinners',items:[
+ ['Bell peppers, mixed colors','10','produce'],['Yellow onions, large','4','produce'],['Zucchini, medium','4','produce'],['Limes','6','produce'],['Romaine lettuce','2 heads','produce'],['Avocados','4: 2 ripe, 2 firm','produce'],['Mini sweet peppers','1 lb','produce'],['Cilantro','1 bunch','produce'],
+ ['Boneless skinless chicken thighs','9 lb','protein','costco'],['Frozen cauliflower rice','5 lb','frozen','costco'],['Shredded Mexican-blend cheese','1 bag','cheese','costco'],['Plain Greek yogurt','1 tub','dairy','costco'],['Salsa, mild','1 jar','pantry','costco'],['Small tortillas','1 pack','bread','costco'],['Ranch dressing','1 bottle','pantry','costco']],
+ pantry:['Avocado or olive oil','Chili powder','Ground cumin','Smoked paprika','Garlic powder','Dried oregano','Kosher salt','Black pepper','Parchment or foil','Freezer containers (7)']},
+ lasagna:{n:'Light lasagna, double batch',tag:'lasagna',sub:'one to bake, one to freeze',items:[
+ ['Extra-lean ground beef','2 lb','protein'],['Yellow onions','2','produce'],['Garlic','1 head','produce'],['Fresh parsley','1 bunch','produce'],
+ ['Crushed tomatoes','2 cans (28 oz)','pantry'],['Italian-style stewed tomatoes','2 cans (14.5 oz)','pantry'],['Tomato sauce','2 cans (8 oz)','pantry'],['Tomato paste','2 cans (6 oz)','pantry'],['No-boil lasagna noodles','2 boxes (24 noodles)','pantry'],
+ ['1% cottage cheese','32 oz tub','dairy'],['Part-skim ricotta','2 tubs (15 oz)','cheese'],['Grated parmesan','1 cup','cheese'],['Provolone','1 lb','cheese'],
+ ['Foil 9x13 pan with lid','1','house']],
+ pantry:['Eggs (2 whites)','Cooking spray','Dried oregano','Dried basil','Black pepper']}};
+const mealItems=(k,start)=>MEALS[k].items.map((x,i)=>({id:start+i,n:x[0],q:x[1],c:x[2],p:x[3]||'',meal:k}));
+const QUICK=[['Chicken','protein'],['Ground beef','protein'],['Eggs','eggs'],['Shredded cheese','cheese'],['Frozen broccoli','frozen'],['Bananas','produce'],['Avocados','produce'],['Milk','dairy'],['Bread','bread'],['Toilet paper','house'],['Toothpaste','toilet']];
+const hav=(a,b)=>{const R=3958.8,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const est=(a,b)=>{const d=hav(a,b)*1.3;return d<.15?1:Math.round(2+d*2.1)};
+const toM=s=>{const[h,m]=(s||'0:0').split(':').map(Number);return h*60+m};
+const toS=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const fmt=m=>{m=Math.round(m);let h=Math.floor(m/60)%24,mm=m%60,ap=h<12?'am':'pm';h=h%12||12;return h+':'+String(mm).padStart(2,'0')+' '+ap};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+
+function defaults(){
+  const prefs={};CATS.forEach(([k,,,u,o])=>{prefs[k]={};SK.forEach(s=>prefs[k][s]=u.includes(s)?0:o.includes(s)?1:2)});
+  const hm={};SK.forEach(s=>hm[s]=est(HOME0,ST[s].ll));
+  const now=new Date(),nm=Math.ceil((now.getHours()*60+now.getMinutes())/5)*5;
+  const sunday=now.getDay()===0&&nm<13*60+45;
+  return {items:mealItems('fajitas',1),
+    sample:false,fajV:2,prefs,base:{farm:6,aldi:6,frys:8,walmart:10,costco:15},per:{farm:1.5,aldi:1.5,frys:2,walmart:2.5,costco:2.5},crowd:10,trade:8,
+    exec:false,cooler:false,homeMin:hm,otherMin:{...hm},otherName:'Church / lunch spot',homeAddr:HOME_ADDR,homeV:2,drop:true,unload:5,dropMax:10,t2on:false,t2:null,names:['Beto','Partner'],
+    routines:[{n:'Saturday after swim',d:6,s:'10:05',e:'12:30',f:'evo'},{n:'Sunday after church',d:0,s:'13:45',e:'16:00',f:'home'},{n:'Right now',now:1,f:'home'}],
+    trip:sunday?{d:0,s:'13:45',e:'16:00',f:'home',m:0}:{d:now.getDay(),s:toS(Math.min(nm,22*60)),e:toS(Math.min(nm+150,23*60)),f:'home',m:0},
+    over:{},nextId:100};
+}
+let S;try{S=JSON.parse(localStorage.getItem('grocery-planner-v1'))}catch(e){S=null}
+const D=defaults();if(!S||!S.items)S=D;else{const fv=S.fajV||0;for(const k in D)if(S[k]===undefined)S[k]=D[k];if(fv<2){const OLD=new Set(['Chicken thighs','Ground beef','Eggs','Shredded cheese','Frozen broccoli','Bananas','Avocados','Strawberries','Onions','Paper towels','Toothpaste']);
+  if(S.sample||S.items.every(i=>OLD.has(i.n)))S.items=[];
+  if(!S.items.some(i=>i.meal==='fajitas')){const names=new Set(S.items.map(i=>i.n.toLowerCase()));S.items.push(...mealItems('fajitas',(S.nextId||100)).filter(i=>!names.has(i.n.toLowerCase())))}
+  S.nextId=(S.nextId||100)+50;S.sample=false;S.fajV=2}if(S.homeV!==2){S.homeMin={...D.homeMin};S.otherMin={...D.otherMin};if(!S.homeAddr)S.homeAddr=HOME_ADDR;S.homeV=2}CATS.forEach(([k])=>{if(!S.prefs[k])S.prefs[k]=D.prefs[k]})}
+let force=null;
+const save=()=>{try{localStorage.setItem('grocery-planner-v1',JSON.stringify(S))}catch(e){}};
+
+function hours(s,d){
+  if(s==='farm')return d===0?[540,960]:[540,1020];
+  if(s==='aldi')return[540,1200];
+  if(s==='frys'||s==='walmart')return[360,1380];
+  const ex=S.exec;if(d===0)return[ex?540:600,1080];if(d===6)return[ex?540:570,1140];return[ex?540:600,1230];
+}
+const hoursTxt=s=>{const f=d=>{const[o,c]=hours(s,d);return fmt(o).replace(':00','')+'–'+fmt(c).replace(':00','')};
+  if(s==='farm')return 'Mon–Sat '+f(1)+', Sun '+f(0);if(s==='costco')return 'Mon–Fri '+f(1)+', Sat '+f(6)+', Sun '+f(0)+(S.exec?' (Executive)':'');return 'Daily '+f(1)};
+const placeName=p=>p==='home'?'home':p==='evo'?'Evo swim':S.otherName;
+function drive(a,b){
+  if(a===b)return 0;
+  const tab=p=>p==='home'?S.homeMin:p==='other'?S.otherMin:null;
+  if(tab(a)&&ST[b])return +tab(a)[b]||0;if(tab(b)&&ST[a])return +tab(b)[a]||0;
+  const ll=p=>p==='evo'?EVO:ST[p]?ST[p].ll:HOME0;
+  if(a==='evo'&&b==='home'||a==='home'&&b==='evo')return Math.round(SK.reduce((m,s)=>Math.min(m,S.homeMin[s]+est(EVO,ST[s].ll)),99));
+  return est(ll(a),ll(b));
+}
+const weekend=d=>d===0||d===6;
+function shopMin(s,n,d){if(S.over[s]!=null)return +S.over[s];return Math.round(S.base[s]+S.per[s]*n+(s==='costco'&&weekend(d)?S.crowd:0))}
+function perms(a){if(a.length<2)return[a];const r=[];a.forEach((x,i)=>perms(a.filter((_,j)=>j!==i)).forEach(p=>r.push([x,...p])));return r}
+function sim(order,ctx){
+  let t=ctx.start,loc=ctx.from,legs=[],cs=null,bad=null;
+  for(const s of order){if(s==='home'){const dr=drive(loc,'home');t+=dr;const sh=+S.unload||0;legs.push({s,dr,arr:t,w:0,sh,home:1});t+=sh;cs=null;loc='home';continue}
+    const dr=drive(loc,s);t+=dr;const[o,c]=hours(s,ctx.day);let w=0;if(t<o){w=o-t;t=o}const sh=shopMin(s,ctx.cnt[s],ctx.day);
+    if(t+sh>c&&!bad)bad=ST[s].sh+(t>=c?' is closed by then':' closes at '+fmt(c)+', before you would finish');
+    legs.push({s,dr,arr:t,w,sh});t+=sh;if(ctx.cold[s]&&cs===null)cs=t;loc=s}
+  const dh=drive(loc,'home');t+=dh;const cold=cs===null?0:t-cs;
+  return{order,legs,dh,end:t,dur:t-ctx.start,cold,coldPen:S.cooler?0:Math.max(0,cold-10)*.4,bad};
+}
+function route(stores,ctx){
+  const pick=list=>{let best=null;for(const p of list){const r=sim(p,ctx);const k=(r.bad?1e4:0)+r.dur+r.coldPen;if(!best||k<best.k)best={...r,k}}return best};
+  const ps=perms(stores),b0=pick(ps);if(!S.drop||stores.length<2)return b0;
+  const withHome=[];ps.forEach(p=>{for(let i=1;i<p.length;i++)withHome.push([...p.slice(0,i),'home',...p.slice(i)])});
+  const b1=pick(withHome);if(!b1||b1.bad&&!b0.bad)return b0;
+  const extra=b1.end-b0.end;return extra<=+S.dropMax?{...b1,dropExtra:extra}:{...b0,dropSkip:extra}}
+function assign(stores,items){
+  const by={},cnt={},cold={},miss=[];let pen=0,fall=[];stores.forEach(s=>{by[s]=[];cnt[s]=0;cold[s]=false});
+  for(const it of items){let bs=null,br=2;for(const s of stores){const r=it.p?(it.p===s?0:2):S.prefs[it.c][s];if(r<br){br=r;bs=s}}
+    if(bs===null){miss.push(it);continue}by[bs].push(it);cnt[bs]++;if(CAT[it.c][2])cold[bs]=true;if(br===1){pen+=+S.trade;fall.push(it)}}
+  return{by,cnt,cold,miss,pen,fall};
+}
+const closedFor=(c,end)=>SK.filter(s=>{const[o,cl]=hours(s,c.day);return cl<=c.start+drive(c.from,s)+5||o>=end});
+function plan2(){
+  const t=S.trip,u=S.t2,c1={day:+t.d,start:toM(t.s),from:t.f},c2={day:+u.d,start:toM(u.s),from:u.f},e1=toM(t.e),e2=toM(u.e);
+  let best=null,oneOver=null,usualOver=null;
+  for(let m=1;m<32;m++){
+    const stores=SK.filter((_,i)=>m>>i&1),a=assign(stores,S.items);
+    if(stores.some(s=>!a.cnt[s])||a.miss.length)continue;
+    const k=stores.length,x={cnt:a.cnt,cold:a.cold};
+    for(let p=0;p<(1<<k);p++){
+      const A=stores.filter((_,i)=>p>>i&1),B=stores.filter((_,i)=>!(p>>i&1));
+      const ra=A.length?route(A,{...c1,...x}):null,rb=B.length?route(B,{...c2,...x}):null;
+      const bad=(ra&&ra.bad)||(rb&&rb.bad),o1=ra?ra.end-e1:0,o2=rb?rb.end-e2:0,over=Math.max(0,o1)+Math.max(0,o2);
+      if(!B.length&&!bad){if(oneOver===null||o1<oneOver)oneOver=o1;if(!a.fall.length&&(usualOver===null||o1<usualOver))usualOver=o1}
+      const cost=(ra?ra.dur+ra.coldPen:0)+(rb?(rb.dur+rb.coldPen)*1.5+10:0)+a.pen,key=(bad?1e6:0)+over*100+cost;
+      if(!best||key<best.key)best={m,stores,a,two:[ra,rb],A,B,o1,o2,bad,key}
+    }
+  }
+  return{best,two:true,c1,c2,e1,e2,oneOver,usualOver,closed1:closedFor(c1,e1),closed2:closedFor(c2,e2)};
+}
+function plan(){
+  if(S.t2on&&S.t2)return plan2();
+  const t=S.trip,ctx0={day:+t.d,start:toM(t.s),from:t.f},endBy=toM(t.e),items=S.items;
+  const out=[];
+  for(let m=1;m<32;m++){
+    const stores=SK.filter((_,i)=>m>>i&1),a=assign(stores,items);
+    if(stores.some(s=>!a.cnt[s]))continue;
+    const ctx={...ctx0,cnt:a.cnt,cold:a.cold};
+    if(+t.m===1&&stores.length>1){
+      let best=null;const k=stores.length;
+      for(let p=1;p<(1<<k)-1;p++){if(!(p&1))continue;const A=stores.filter((_,i)=>p>>i&1),B=stores.filter((_,i)=>!(p>>i&1));
+        const ra=route(A,ctx),rb=route(B,ctx),end=Math.max(ra.end,rb.end),bad=ra.bad||rb.bad;
+        const cost=(bad?1e4:0)+Math.max(ra.dur,rb.dur)+ra.coldPen+rb.coldPen+a.pen;if(!best||cost<best.cost)best={split:[ra,rb],end,bad,cost}}
+      out.push({m,stores,a,...best,over:best.end-endBy});
+    }else{const r=route(stores,ctx);out.push({m,stores,a,r,end:r.end,bad:r.bad,cost:(r.bad?1e4:0)+r.dur+r.coldPen+a.pen,over:r.end-endBy})}
+  }
+  const full=out.filter(o=>!o.a.miss.length&&!o.bad);
+  const fits=full.filter(o=>o.over<=0).sort((x,y)=>x.cost-y.cost);
+  const rest=full.filter(o=>o.over>0).sort((x,y)=>x.over-y.over||x.cost-y.cost);
+  let best=fits[0]||rest[0]||null,partial=null;
+  if(force)best=out.find(o=>o.m===force)||best;
+  if(!fits.length){partial=out.filter(o=>!o.bad&&o.over<=0).sort((x,y)=>x.a.miss.length-y.a.miss.length||x.cost-y.cost)[0]||null;if(partial&&best&&partial.m===best.m)partial=null}
+  const alts=fits.filter(o=>best&&o.m!==best.m).slice(0,2);
+  return{best,alts,partial,endBy,ctx0,closed:SK.filter(s=>{const[o,c]=hours(s,ctx0.day);return c<=ctx0.start+drive(t.f,s)+5||o>=endBy})};
+}
+const iname=i=>esc(i.n)+(i.q?' ('+esc(i.q)+')':'');
+const fallNames=a=>a.fall.length>3?plural(a.fall.length,'item'):a.fall.map(i=>esc(i.n)).join(', ');
+const reason=it=>{const usual=SK.filter(s=>S.prefs[it.c][s]===0);return usual.map(s=>ST[s].sh).join(' or ')};
+function timeline(r,a,who,st=S.trip){
+let h=(who?'<h3 style="margin-bottom:4px">'+esc(who)+'</h3>':'')+'<ol class="tl"><li><span class="t">'+fmt(toM(st.s))+'</span><span>Leave '+esc(placeName(st.f))+'</span></li>';
+  const done=[];
+  r.legs.forEach(l=>{if(l.home){h+='<li class="drive"><span class="t">'+l.dr+' min</span><span>drive</span></li><li><span class="t">'+fmt(l.arr)+'</span><div><h3>Drop off at home <small>~'+l.sh+' min</small></h3><p class="items">Unload '+done.map(i=>esc(i.n)).join(', ')+'</p></div></li>';done.length=0;return}
+    done.push(...a.by[l.s]);const its=a.by[l.s],mine=S.over[l.s]!=null;
+    h+='<li class="drive"><span class="t">'+l.dr+' min</span><span>drive</span></li>';
+    h+='<li><span class="t">'+fmt(l.arr)+'</span><div><h3>'+esc(ST[l.s].n)+' <small>'+plural(its.length,'item')+'</small></h3>'+
+      (l.w?'<div class="warn">Opens at '+fmt(l.arr)+', so you wait '+l.w+' min</div>':'')+
+      '<p class="items">'+its.map(iname).join(', ')+'</p>'+
+      '<div class="est"><span>Time here</span><button data-step="'+l.s+'" data-d="-5" aria-label="5 minutes less">−5</button><input type="number" min="0" max="240" value="'+l.sh+'" data-est="'+l.s+'" aria-label="Minutes at '+esc(ST[l.s].sh)+'"><button data-step="'+l.s+'" data-d="5" aria-label="5 minutes more">+5</button><span>min</span>'+
+      (mine?'<span class="mine">your estimate</span><button class="linkb" data-clear="'+l.s+'">use default</button>':'<span style="color:var(--mute)">default</span>')+'</div></div></li>'});
+  h+='<li class="drive"><span class="t">'+r.dh+' min</span><span>drive</span></li><li><span class="t">'+fmt(r.end)+'</span><span><b>Home</b></span></li></ol>';
+  return h;
+}
+function mapUrl(r,tr=S.trip){const al=r.legs.map(l=>l.home?(S.homeAddr.trim()||HOME_ADDR):ST[l.s].a),home=S.homeAddr.trim();const st=tr.f;
+  const origin=st==='evo'?'3727 S Power Rd, Mesa, AZ 85212':st==='home'&&home?home:'';
+  let u='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(home||al[al.length-1]);
+  if(origin)u+='&origin='+encodeURIComponent(origin);const wp=home?al:al.slice(0,-1);if(wp.length)u+='&waypoints='+encodeURIComponent(wp.join('|'));return u}
+function planText(P){const b=P.best;const t=S.trip;
+  const one=(r,who)=>{let x=who?'\n'+who+':\n':'';r.legs.forEach(l=>{if(l.home){x+=fmt(l.arr)+' Drop off at home (~'+l.sh+' min)\n';return}x+=fmt(l.arr)+' '+ST[l.s].n+' (~'+l.sh+' min): '+b.a.by[l.s].map(i=>i.n+(i.q?' ('+i.q+')':'')).join(', ')+'\n'});return x+'Home about '+fmt(r.end)+'\n'};
+  if(P.two){const trips=[[b.two[0],S.trip],[b.two[1],S.t2]];return trips.map(([r,tr],i)=>'Trip '+(i+1)+', '+DAYS[tr.d]+' '+fmt(toM(tr.s))+' from '+placeName(tr.f)+'\n'+(r?one(r):'Nothing needed\n')).join('\n')}
+  const s='Grocery run, '+DAYS[t.d]+' '+fmt(toM(t.s))+' from '+placeName(t.f)+'\n';
+  return s+(b.split?one(b.split[0],S.names[0])+one(b.split[1],S.names[1]):one(b.r))}
+function render(){
+  save();const t=S.trip;
+  document.getElementById('tDay').value=t.d;document.getElementById('tStart').value=t.s;document.getElementById('tEnd').value=t.e;document.getElementById('tFrom').value=t.f;
+  document.querySelectorAll('#tTrips button').forEach(b=>b.classList.toggle('on',(+b.dataset.n===2)===!!S.t2on));
+  const r2=document.getElementById('trip2Row');r2.hidden=!S.t2on;r2.style.display=S.t2on?'':'none';
+  document.querySelector('#tMode button[data-m="1"]').disabled=!!S.t2on;document.querySelector('#tMode button[data-m="1"]').title=S.t2on?'Two cars works with one trip':'';
+  if(S.t2){document.getElementById('t2From').innerHTML='<option value="home">Home (Liberty Arts)</option><option value="evo">Evo swim (Power &amp; Elliot)</option><option value="other">'+esc(S.otherName)+'</option>';document.getElementById('t2Day').value=S.t2.d;document.getElementById('t2Start').value=S.t2.s;document.getElementById('t2End').value=S.t2.e;document.getElementById('t2From').value=S.t2.f}
+  document.getElementById('tDrop').checked=!!S.drop;document.querySelectorAll('#tMode button').forEach(b=>b.classList.toggle('on',+b.dataset.m===+t.m));
+  document.getElementById('routines').innerHTML=S.routines.map((r,i)=>'<button data-r="'+i+'" class="'+(!r.now&&+r.d===+t.d&&r.s===t.s&&r.f===t.f?'on':'')+'">'+esc(r.n)+'</button>').join('');
+  document.getElementById('tFrom').innerHTML='<option value="home">Home (Liberty Arts)</option><option value="evo">Evo swim (Power &amp; Elliot)</option><option value="other">'+esc(S.otherName)+'</option>';document.getElementById('tFrom').value=t.f;
+  const pinOpts=i=>'<option value="">Usual store</option>'+SK.map(s=>'<option value="'+s+'"'+(i.p===s?' selected':'')+'>'+ST[s].sh+' only</option>').join('');
+  document.getElementById('list').innerHTML=S.items.length?S.items.map(i=>'<li><span>'+esc(i.n)+(i.q?' <b>'+esc(i.q)+'</b>':'')+'<small>'+esc(CAT[i.c][1])+'</small>'+(i.meal&&MEALS[i.meal]?'<span class="tag">'+esc(MEALS[i.meal].tag||i.meal)+'</span>':'')+'</span><span class="r"><select class="pin" data-pin="'+i.id+'" aria-label="Where to buy '+esc(i.n)+'">'+pinOpts(i)+'</select><button data-del="'+i.id+'" aria-label="Remove '+esc(i.n)+'">✕</button></span></li>').join(''):'<li><span style="color:var(--mute)">Nothing on the list yet. Add items or tap a quick add.</span></li>';
+  document.getElementById('meals').innerHTML=Object.entries(MEALS).map(([k,m])=>{const has=S.items.some(i=>i.meal===k);return has?'<span><b>'+m.n+'</b> is on the list</span><button type="button" data-unmeal="'+k+'">Remove its items</button>':'<button type="button" class="meal" data-meal="'+k+'">+ '+m.n+' ('+m.items.length+' items)</button>'}).join('')+
+    Object.entries(MEALS).filter(([k])=>S.items.some(i=>i.meal===k)).map(([k,m])=>'<div class="pantry" style="flex-basis:100%">Check the pantry before you go. Tap anything you\'re out of to add it: '+m.pantry.filter(n=>!S.items.some(i=>i.n===n)).map(n=>'<button type="button" data-pan="'+esc(n)+'">+ '+esc(n)+'</button>').join('')+'</div>').join('');
+  document.getElementById('sampleNote').innerHTML=S.sample&&S.items.length?'This is an example list. <button class="linkb" id="clearList">Clear it</button> to start yours.':S.items.length?'<button class="linkb" id="clearList">Clear list</button>':'';
+  document.body.classList.toggle('shopping',!!S.shop);
+  if(S.shop){renderShop(document.getElementById('plan'));return}
+  const P=plan(),el=document.getElementById('plan');
+  if(!S.items.length){el.innerHTML='<div class="start">Nothing to plan yet<b>Add a few items</b></div><p class="note">The plan shows up here as soon as there is something on the list.</p>';return}
+  const b=P.best;
+  if(P.two&&b){renderTwo(P,el);return}
+  if(!b){el.innerHTML='<div class="start">No route works<b>Stores are closed</b></div><p class="note">With this window no store that carries everything is open. Try another time or day.</p>';return}
+  const first=b.split?null:b.r.legs[0].s,spare=P.endBy-b.end,why=[];
+  why.push(DAYS[t.d]+', leaving '+esc(placeName(t.f))+' at '+fmt(toM(t.s))+', home by '+fmt(P.endBy)+'.');
+  if(P.closed.length)why.push(P.closed.map(s=>ST[s].sh).join(' and ')+(P.closed.length>1?' are':' is')+' closed for this window, so '+(P.closed.length>1?'they are':'it is')+' left out.');
+  const groups={};b.stores.forEach(s=>{const cs=[...new Set(b.a.by[s].map(i=>CAT[i.c][1].toLowerCase()))];groups[s]=cs});
+  why.push(b.stores.map(s=>ST[s].sh+' for '+groups[s].join(', ')).join('; ')+'.');
+  if(b.a.fall.length){const shut=P.closed.filter(s=>b.a.fall.some(i=>S.prefs[i.c][s]===0));
+    why.push(fallNames(b.a)+' from an OK store instead of '+[...new Set(b.a.fall.map(reason))].join('/')+(shut.length?', because '+shut.map(s=>ST[s].sh).join(' and ')+' is closed then.':', because the extra stop costs more than the '+S.trade+' min an item you set.')+' <button class="linkb" data-trips="2">Keep your usual stores over two trips</button>')}
+  if(first){const ds=b.r.legs[0].dr;why.push('Start at '+ST[first].sh+': '+ds+' min from '+esc(placeName(t.f))+'.');
+    const hl=b.r.legs.findIndex(l=>l.home);
+    if(hl>0)why.push('Swing home after '+ST[b.r.legs[hl-1].s].sh+' to unload: home is on the way, so it adds only '+Math.max(0,b.r.dropExtra)+' min.');
+    else if(S.drop&&b.r.dropSkip!=null)why.push('No home stop: it would add '+b.r.dropSkip+' min, more than your '+S.dropMax+' min limit.');
+    const cl=b.r.legs.filter(l=>!l.home&&b.a.cold[l.s]);if(cl.length&&!S.cooler&&b.r.cold>0)why.push('Cold stuff from '+cl.map(l=>ST[l.s].sh).join(' and ')+' rides about '+b.r.cold+' min before it reaches home.')}
+  why.push(spare>=0?'Home around '+fmt(b.end)+', '+spare+' min before your limit.':'<span class="warn">This runs '+(-spare)+' min past '+fmt(P.endBy)+'.</span>');
+  let h='';
+  if(b.split){const[ra,rb]=b.split;h+='<div class="start">Two cars<b>'+esc(S.names[0])+': '+ST[ra.legs[0].s].sh+' · '+esc(S.names[1])+': '+ST[rb.legs[0].s].sh+'</b></div>';
+    h+='<div class="sum"><span>Everyone home <b>'+fmt(b.end)+'</b></span><span><b>'+(b.end-toM(t.s))+'</b> min</span><span>'+(spare>=0?'<b>'+spare+'</b> min to spare':'<span class="warn">'+(-spare)+' min over</span>')+'</span></div>';
+    h+='<div class="split"><div>'+timeline(ra,b.a,S.names[0])+'</div><div>'+timeline(rb,b.a,S.names[1])+'</div></div>';
+  }else{h+='<div class="start">Start at<b>'+esc(ST[first].n)+'</b></div>';
+    h+='<div class="sum"><span>Home <b>'+fmt(b.end)+'</b></span><span><b>'+b.r.dur+'</b> min total</span><span><b>'+(b.r.legs.reduce((x,l)=>x+l.dr,0)+b.r.dh)+'</b> min driving</span><span>'+(spare>=0?'<b>'+spare+'</b> min to spare':'<span class="warn">'+(-spare)+' min over</span>')+'</span></div>';
+    h+=timeline(b.r,b.a)}
+  h+='<div class="acts">'+(b.split?'<a href="'+mapUrl(b.split[0])+'" target="_blank" rel="noopener">Map: '+esc(S.names[0])+'</a><a href="'+mapUrl(b.split[1])+'" target="_blank" rel="noopener">Map: '+esc(S.names[1])+'</a>':'<a href="'+mapUrl(b.r)+'" target="_blank" rel="noopener">Open route in Google Maps</a>')+'<button id="startShop" style="background:var(--tom);color:#fff;border-color:var(--tom)">'+(S.paused?'Resume shopping':'Start shopping')+'</button>'+(S.paused?'<button id="freshShop">Start over</button>':'')+'<button id="copyPlan">Copy plan</button>'+(force?'<button id="unforce">Back to best plan</button>':'')+'</div><p class="note" id="copied" aria-live="polite"></p>';
+  h+='<div class="why"><b>Why this plan</b><ol>'+why.map(w=>'<li>'+w+'</li>').join('')+'</ol></div>';
+  if(P.partial)h+='<div class="why"><b>Can\'t fit it all?</b> In your window you could do '+P.partial.stores.map(s=>ST[s].sh).join(' → ')+' and be home by '+fmt(P.partial.end)+', leaving '+P.partial.a.miss.map(i=>esc(i.n)).join(', ')+' for another trip. <button class="linkb" data-trips="2">Plan it over two trips</button> <button class="linkb" data-force="'+P.partial.m+'">Show the shorter plan</button></div>';
+  if(P.alts.length)h+='<div class="alts"><b>Other ways that fit</b>'+P.alts.map(o=>'<div><span>'+o.stores.map(s=>ST[s].sh).join(' + ')+'</span><span>home '+fmt(o.end)+' ('+(o.end-b.end>=0?'+':'')+(o.end-b.end)+' min)</span>'+(o.a.fall.length?'<span style="color:var(--mute)">'+o.a.fall.length+' at OK store</span>':'')+'<button class="linkb" data-force="'+o.m+'">Use this</button></div>').join('')+'</div>';
+  el.innerHTML=h;el._text=planText(P);el._P=P;
+}
+function renderTwo(P,el){
+  const b=P.best,trips=[S.trip,S.t2],same=+S.trip.d===+S.t2.d,lbl=i=>same?(i?'Later trip':'First trip'):DAYS[trips[i].d];
+  const stops=r=>r?r.legs.filter(l=>!l.home).map(l=>ST[l.s].sh).join(' → '):'nothing';
+  let h='<div class="start">'+(b.B.length?'Split over two trips':'One trip covers it')+'<b>'+lbl(0)+': '+stops(b.two[0])+(b.B.length?' · '+lbl(1)+': '+stops(b.two[1]):'')+'</b></div>';
+  const why=[];
+  if(!b.B.length)why.push('Everything fits on '+lbl(0)+', so there is no second trip.');
+  else if(!b.A.length)why.push('Nothing can be done in the first window, so it all moves to '+lbl(1)+'.');
+  else{const sh=b.B.map(s=>ST[s].sh).join(' and ');const shut=b.B.filter(s=>P.closed1.includes(s));
+    why.push(P.usualOver>0&&!b.a.fall.length?'Getting everything at your usual stores on '+lbl(0)+' would run '+P.usualOver+' min past '+fmt(P.e1)+', so '+sh+' moves to '+lbl(1)+'.':P.oneOver===null?'The whole list can\'t be done in the first window, so '+sh+' moves to '+lbl(1)+'.':P.oneOver>0?'Doing it all on '+lbl(0)+' would run '+P.oneOver+' min past '+fmt(P.e1)+', so '+sh+' moves to '+lbl(1)+'.':sh+' moves to '+lbl(1)+'.');
+    if(shut.length)why.push(shut.map(s=>ST[s].sh).join(' and ')+' is closed during the first window.')}
+  if(b.a.fall.length)why.push(fallNames(b.a)+' from an OK store instead of '+[...new Set(b.a.fall.map(reason))].join('/')+'.');
+  if(S.trip.m==1)why.push('Two cars is off while the run is split over two trips.');
+  b.two.forEach((r,i)=>{const tr=trips[i],end=i?P.e2:P.e1;
+    h+='<h3 style="margin:16px 0 4px;font-size:19px;font-family:Archivo,sans-serif">'+(i?'Trip 2':'Trip 1')+' · '+DAYS[tr.d]+'</h3>';
+    if(!r){h+='<p class="note">Nothing needed on this trip.</p>';return}
+    const sp=end-r.end;
+    h+='<div class="sum"><span>Home <b>'+fmt(r.end)+'</b></span><span><b>'+r.dur+'</b> min total</span><span>'+(sp>=0?'<b>'+sp+'</b> min to spare':'<span class="warn">'+(-sp)+' min over</span>')+'</span></div>'+timeline(r,b.a,null,tr);
+    if(sp<0)why.push('<span class="warn">'+(i?'Trip 2':'Trip 1')+' runs '+(-sp)+' min past '+fmt(end)+'.</span>');
+  });
+  h+='<div class="acts">'+b.two.map((r,i)=>r?'<a href="'+mapUrl(r,trips[i])+'" target="_blank" rel="noopener">Map: trip '+(i+1)+'</a>':'').join('')+'<button id="startShop" style="background:var(--tom);color:#fff;border-color:var(--tom)">'+(S.paused?'Resume shopping':'Start shopping')+'</button>'+(S.paused?'<button id="freshShop">Start over</button>':'')+'<button id="copyPlan">Copy plan</button></div><p class="note" id="copied" aria-live="polite"></p>';
+  h+='<div class="why"><b>Why this plan</b><ol>'+why.map(w=>'<li>'+w+'</li>').join('')+'</ol></div>';
+  el.innerHTML=h;el._text=planText(P);el._P=P;
+}
+function startShop(P){
+  const b=P&&P.best;if(!b)return;let stops=[];
+  if(P.two){const r=b.two[0]||b.two[1];if(r)stops=r.legs.filter(l=>!l.home).map(l=>({s:l.s,w:''}))}
+  else if(b.split)b.split.forEach((r,i)=>r.legs.filter(l=>!l.home).forEach(l=>stops.push({s:l.s,w:S.names[i]})));
+  else stops=b.r.legs.filter(l=>!l.home).map(l=>({s:l.s,w:''}));
+  const by={};stops.forEach(x=>by[x.s]=b.a.by[x.s].map(i=>i.id));
+  S.shop={stops,by,cur:0,done:false,later:P.two&&b.two[0]&&b.two[1]?b.B.map(s=>ST[s].sh):[]};S.got={};S.miss={};force=null;render();window.scrollTo(0,0);
+}
+function renderShop(el){
+  const sh=S.shop,byId=Object.fromEntries(S.items.map(i=>[i.id,i])),ids=s=>(sh.by[s]||[]).filter(id=>byId[id]);
+  const cnt=s=>{const a=ids(s);return[a.filter(id=>S.got[id]).length,a.length]};
+  const tabs='<div class="tabs" role="tablist">'+sh.stops.map((x,i)=>{const[g,n]=cnt(x.s);return '<button role="tab" data-tab="'+i+'" class="'+(i===sh.cur&&!sh.done?'on':'')+(g===n&&n?' done':'')+'" aria-selected="'+(i===sh.cur&&!sh.done)+'">'+ST[x.s].sh+(x.w?' · '+esc(x.w):'')+' '+g+'/'+n+'</button>'}).join('')+'<button role="tab" data-tab="end" class="'+(sh.done?'on':'')+'">Wrap up</button></div>';
+  const storeOf=id=>{const x=sh.stops.find(x=>(sh.by[x.s]||[]).includes(id));return x?ST[x.s].sh:''};
+  if(sh.done){
+    const all=sh.stops.flatMap(x=>ids(x.s)),got=all.filter(id=>S.got[id]),left=all.filter(id=>!S.got[id]);
+    el.innerHTML=tabs+'<div class="start">Trip done<b>'+got.length+' of '+all.length+' items</b></div>'+
+      (left.length?'<p class="grp">Still need, staying on the list</p><ul class="shop">'+left.map(id=>'<li class="gone"><span class="tick"><span class="nm">'+iname(byId[id])+'<small>'+(S.miss[id]?'Not at ':'Skipped at ')+storeOf(id)+'</small></span></span></li>').join('')+'</ul>':'<p>You got everything.</p>')+
+      (sh.later.length?'<p class="note">The '+sh.later.join(' and ')+' items are for the second trip and stay on the list.</p>':'')+
+      '<button class="big" id="finishShop">Take what we got off the list</button><button id="keepShop" style="width:100%;margin-top:8px">Keep the list as it is</button>'+
+      '<p style="text-align:center"><button class="linkb" id="backShop">Back to the stores</button></p>';
+    return}
+  const x=sh.stops[sh.cur],a=ids(x.s),[g,n]=cnt(x.s);
+  const row=id=>{const it=byId[id],got=!!S.got[id],ms=!!S.miss[id];return '<li class="'+(got?'got':'')+(ms?' gone':'')+'"><button class="tick" data-tick="'+id+'" aria-pressed="'+got+'"><span class="box" aria-hidden="true">'+(got?'✓':'')+'</span><span class="nm">'+esc(it.n)+(it.q||ms?'<small>'+(it.q?esc(it.q):'')+(ms?(it.q?' · ':'')+'not here, stays on the list':'')+'</small>':'')+'</span></button>'+(got?'':'<button class="miss" data-miss="'+id+'">'+(ms?'Undo':'Not here')+'</button>')+'</li>'};
+  const todo=a.filter(id=>!S.got[id]&&!S.miss[id]),miss=a.filter(id=>S.miss[id]&&!S.got[id]),got=a.filter(id=>S.got[id]);
+  const next=sh.stops[sh.cur+1];
+  el.innerHTML=tabs+'<div class="start">'+(x.w?esc(x.w)+' at':'Now at')+'<b>'+esc(ST[x.s].n)+'</b></div><p class="note" style="margin-top:4px">'+ST[x.s].a+'</p>'+
+    '<div class="meter" aria-hidden="true"><i style="width:'+(n?g/n*100:0)+'%"></i></div><div style="font-size:15px"><b>'+g+'</b> of '+n+' in the cart'+(todo.length?'':' · all set here')+'</div>'+
+    '<ul class="shop">'+todo.map(row).join('')+'</ul>'+
+    (miss.length?'<p class="grp">Not here</p><ul class="shop">'+miss.map(row).join('')+'</ul>':'')+
+    (got.length?'<p class="grp">In the cart</p><ul class="shop">'+got.map(row).join('')+'</ul>':'')+
+    '<form class="add4" id="shopAdd" style="margin-top:14px;grid-template-columns:minmax(0,1fr) auto"><input id="shopName" placeholder="Add something here" aria-label="Add an item at this store" autocomplete="off"><button type="submit">Add</button></form>'+
+    '<button class="big" data-tab="'+(next?sh.cur+1:'end')+'">'+(next?'Next: '+ST[next.s].sh+(next.w&&next.w!==x.w?' ('+esc(next.w)+')':'')+' →':'Done shopping')+'</button>'+
+    '<p style="text-align:center"><button class="linkb" id="exitShop">Back to the plan</button></p>';
+}
+function renderSettings(){
+  document.getElementById('iCat').innerHTML=CATS.map(c=>'<option value="'+c[0]+'">'+c[1]+'</option>').join('');
+  document.getElementById('quick').innerHTML=QUICK.map((q,i)=>'<button type="button" data-q="'+i+'">+ '+q[0]+'</button>').join('');
+  document.getElementById('timeRows').innerHTML=SK.map(s=>'<tr><td>'+ST[s].sh+'</td><td><input type="number" min="0" max="90" step="1" data-base="'+s+'" value="'+S.base[s]+'" aria-label="'+ST[s].sh+' fixed minutes"></td><td><input type="number" min="0" max="15" step="0.5" data-per="'+s+'" value="'+S.per[s]+'" aria-label="'+ST[s].sh+' minutes per item"></td><td id="ex-'+s+'"></td></tr>').join('');
+  document.getElementById('prefRows').innerHTML=CATS.map(c=>'<tr><td style="white-space:nowrap;font-weight:600">'+c[1]+'</td><td>'+SK.map(s=>'<button class="chip r'+S.prefs[c[0]][s]+'" data-pc="'+c[0]+'" data-ps="'+s+'">'+ST[s].sh+'</button>').join('')+'</td></tr>').join('');
+  document.getElementById('driveRows').innerHTML=SK.map(s=>'<tr><td>'+ST[s].sh+'</td><td><input type="number" min="0" max="90" data-hm="'+s+'" value="'+S.homeMin[s]+'" aria-label="Minutes from home to '+ST[s].sh+'"></td><td><input type="number" min="0" max="90" data-om="'+s+'" value="'+S.otherMin[s]+'" aria-label="Minutes from other place to '+ST[s].sh+'"></td></tr>').join('');
+  document.getElementById('hourRows').innerHTML=SK.map(s=>'<tr><td>'+ST[s].n+'</td><td>'+ST[s].a+'</td><td>'+hoursTxt(s)+'</td></tr>').join('');
+  document.getElementById('otherHead').textContent='From '+S.otherName;
+  document.getElementById('rList').innerHTML=S.routines.map((r,i)=>'<li><span>'+esc(r.n)+'<small>'+(r.now?'now':DAYS[r.d]+' '+fmt(toM(r.s))+'–'+fmt(toM(r.e)))+', from '+esc(placeName(r.f))+'</small></span><button data-rdel="'+i+'" aria-label="Delete routine">✕</button></li>').join('');
+  [['sCrowd','crowd'],['sTrade','trade'],['sUnload','unload'],['sDropMax','dropMax'],['sOther','otherName'],['sHomeAddr','homeAddr']].forEach(([id,k])=>document.getElementById(id).value=S[k]);
+  document.getElementById('sExec').checked=S.exec;document.getElementById('sCooler').checked=S.cooler;
+  document.getElementById('sN1').value=S.names[0];document.getElementById('sN2').value=S.names[1];
+  examples();
+}
+const examples=()=>SK.forEach(s=>{const e=document.getElementById('ex-'+s);if(e)e.textContent='~'+Math.round(S.base[s]+S.per[s]*5)+' min'+(s==='costco'?' (+'+S.crowd+' weekends)':'')});
+document.getElementById('tDay').innerHTML=DAYS.map((d,i)=>'<option value="'+i+'">'+d+'</option>').join('');
+const upd=()=>{force=null;render()};
+document.getElementById('tDay').onchange=e=>{S.trip.d=+e.target.value;upd()};
+document.getElementById('tStart').onchange=e=>{S.trip.s=e.target.value||S.trip.s;upd()};
+document.getElementById('tEnd').onchange=e=>{S.trip.e=e.target.value||S.trip.e;upd()};
+document.getElementById('tFrom').onchange=e=>{S.trip.f=e.target.value;upd()};
+document.getElementById('t2Day').innerHTML=DAYS.map((d,i)=>'<option value="'+i+'">'+d+'</option>').join('');
+const t2default=()=>+S.trip.d===6?{d:0,s:'13:45',e:'16:00',f:'home'}:{d:(+S.trip.d+1)%7,s:S.trip.s,e:S.trip.e,f:'home'};
+const setTrips=n=>{S.t2on=n===2;if(S.t2on&&!S.t2)S.t2=t2default();if(S.t2on&&S.trip.m==1)S.trip.m=0;upd()};
+document.getElementById('tTrips').onclick=e=>{const b=e.target.closest('button');if(b)setTrips(+b.dataset.n)};
+[['t2Day','d'],['t2Start','s'],['t2End','e'],['t2From','f']].forEach(([id,k])=>document.getElementById(id).onchange=e=>{const v=e.target.value;if(!v)return;S.t2[k]=k==='d'?+v:v;upd()});
+document.getElementById('tDrop').onchange=e=>{S.drop=e.target.checked;upd()};
+document.getElementById('tMode').onclick=e=>{const b=e.target.closest('button');if(b){S.trip.m=+b.dataset.m;upd()}};
+document.getElementById('routines').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=S.routines[+b.dataset.r];
+  if(r.now){const n=new Date(),nm=Math.ceil((n.getHours()*60+n.getMinutes())/5)*5;S.trip={...S.trip,d:n.getDay(),s:toS(Math.min(nm,1380)),e:toS(Math.min(nm+150,1435)),f:r.f}}
+  else S.trip={...S.trip,d:+r.d,s:r.s,e:r.e,f:r.f};upd()};
+document.getElementById('addForm').onsubmit=e=>{e.preventDefault();const n=document.getElementById('iName');const v=n.value.trim();if(!v)return;
+  if(S.sample){S.items=[];S.sample=false}const q=document.getElementById('iQty');S.items.push({id:S.nextId++,n:v,q:q.value.trim(),c:document.getElementById('iCat').value,p:''});n.value='';q.value='';n.focus();upd()};
+document.getElementById('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=QUICK[+b.dataset.q];if(S.sample){S.items=[];S.sample=false}S.items.push({id:S.nextId++,n:q[0],c:q[1]});upd()};
+document.getElementById('listCol').addEventListener('click',e=>{
+  const ml=e.target.closest('[data-meal]');if(ml){if(S.sample){S.items=[];S.sample=false}const k=ml.dataset.meal,names=new Set(S.items.map(i=>i.n.toLowerCase()));S.items.push(...mealItems(k,S.nextId).filter(i=>!names.has(i.n.toLowerCase())));S.nextId+=50;upd();return}
+  const um=e.target.closest('[data-unmeal]');if(um){S.items=S.items.filter(i=>i.meal!==um.dataset.unmeal);upd();return}
+  const pn=e.target.closest('[data-pan]');if(pn){S.items.push({id:S.nextId++,n:pn.dataset.pan,q:'',c:'pantry',p:''});S.sample=false;upd();return}
+  const d=e.target.closest('[data-del]');if(d){S.items=S.items.filter(i=>i.id!==+d.dataset.del);S.sample=false;upd();return}
+  if(e.target.id==='clearList'){S.items=[];S.sample=false;upd();return}
+  const pc=e.target.closest('[data-pc]');if(pc){const p=S.prefs[pc.dataset.pc];p[pc.dataset.ps]=(p[pc.dataset.ps]+1)%3;pc.className='chip r'+p[pc.dataset.ps];upd();return}
+  const rd=e.target.closest('[data-rdel]');if(rd){S.routines.splice(+rd.dataset.rdel,1);renderSettings();render();return}
+  if(e.target.id==='rSave'){const n=document.getElementById('rName').value.trim()||DAYS[S.trip.d]+' '+fmt(toM(S.trip.s));S.routines.push({n,d:S.trip.d,s:S.trip.s,e:S.trip.e,f:S.trip.f});document.getElementById('rName').value='';renderSettings();render();return}
+  if(e.target.id==='resetOver'){S.over={};upd()}
+});
+document.getElementById('listCol').addEventListener('change',e=>{if(e.target.dataset.pin){const it=S.items.find(i=>i.id===+e.target.dataset.pin);if(it){it.p=e.target.value;S.sample=false;upd()}return}const x=e.target,v=x.type==='number'?Math.max(0,+x.value||0):x.value;
+  if(x.dataset.base)S.base[x.dataset.base]=v;else if(x.dataset.per)S.per[x.dataset.per]=v;else if(x.dataset.hm)S.homeMin[x.dataset.hm]=v;else if(x.dataset.om)S.otherMin[x.dataset.om]=v;
+  else if(x.id==='sCrowd')S.crowd=v;else if(x.id==='sUnload')S.unload=v;else if(x.id==='sDropMax')S.dropMax=v;else if(x.id==='sTrade')S.trade=v;else if(x.id==='sOther'){S.otherName=v||'Other place';renderSettings()}else if(x.id==='sHomeAddr')S.homeAddr=v;
+  else if(x.id==='sExec'){S.exec=x.checked;renderSettings()}else if(x.id==='sCooler')S.cooler=x.checked;else if(x.id==='sN1')S.names[0]=v||'Person 1';else if(x.id==='sN2')S.names[1]=v||'Person 2';else return;
+  examples();upd()});
+const planEl=document.getElementById('plan');
+planEl.addEventListener('submit',e=>{if(e.target.id!=='shopAdd'||!S.shop)return;e.preventDefault();const inp=document.getElementById('shopName'),v=inp.value.trim();if(!v)return;
+  const s=S.shop.stops[S.shop.cur].s,id=S.nextId++;S.items.push({id,n:v,q:'',c:'other',p:s});S.shop.by[s].push(id);render();const ni=document.getElementById('shopName');if(ni)ni.focus()});
+planEl.addEventListener('click',e=>{
+  if(e.target.id==='startShop'){if(S.paused){S.shop=S.paused;S.paused=null;render();window.scrollTo(0,0)}else startShop(planEl._P);return}
+  if(e.target.id==='freshShop'){S.paused=null;startShop(planEl._P);return}
+  if(S.shop){const tk=e.target.closest('[data-tick]');if(tk){const id=+tk.dataset.tick;if(S.got[id])delete S.got[id];else{S.got[id]=true;delete S.miss[id]}render();return}
+    const ms=e.target.closest('[data-miss]');if(ms){const id=+ms.dataset.miss;if(S.miss[id])delete S.miss[id];else S.miss[id]=true;render();return}
+    const tb=e.target.closest('[data-tab]');if(tb){if(tb.dataset.tab==='end')S.shop.done=true;else{S.shop.done=false;S.shop.cur=+tb.dataset.tab}render();window.scrollTo(0,0);return}
+    if(e.target.id==='backShop'){S.shop.done=false;render();return}
+    if(e.target.id==='exitShop'){S.paused=S.shop;S.shop=null;render();return}
+    if(e.target.id==='finishShop'){S.items=S.items.filter(i=>!S.got[i.id]);S.got={};S.miss={};S.shop=null;S.paused=null;S.over={};render();window.scrollTo(0,0);return}
+    if(e.target.id==='keepShop'){S.got={};S.miss={};S.shop=null;S.paused=null;render();return}
+    return}
+  const st=e.target.closest('[data-step]');if(st){const s=st.dataset.step,inp=planEl.querySelector('[data-est="'+s+'"]');S.over[s]=Math.max(0,(+inp.value||0)+ +st.dataset.d);render();return}
+  const c=e.target.closest('[data-clear]');if(c){delete S.over[c.dataset.clear];render();return}
+  const f=e.target.closest('[data-force]');if(f){force=+f.dataset.force;render();return}
+  if(e.target.id==='unforce'){force=null;render();return}
+  if(e.target.closest('[data-trips]')){setTrips(2);return}
+  if(e.target.id==='copyPlan'){const msg=document.getElementById('copied');try{navigator.clipboard.writeText(planEl._text).then(()=>msg.textContent='Copied. Paste it in a text to send it.',()=>msg.textContent='Copy was blocked here. Select the plan text and copy it by hand.')}catch(err){msg.textContent='Copy was blocked here.'}}
+});
+planEl.addEventListener('change',e=>{const s=e.target.dataset.est;if(s){S.over[s]=Math.max(0,+e.target.value||0);render()}});
+renderSettings();render();
+}
+</script>
+</body>
+</html>
